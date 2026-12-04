@@ -1,0 +1,3 @@
+# Arduino's default package index includes esp32 by Espressif Systems.
+board_manager:
+  additional_urls: []
