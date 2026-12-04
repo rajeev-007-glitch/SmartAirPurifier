@@ -1,5 +1,6 @@
 #include "WebInterface.h"
 #include "Dashboard.h"
+#include <WiFi.h>
 
 namespace {
 void appendSample(String& json, const Sample& sample) {
@@ -41,7 +42,9 @@ void WebInterface::sendJson(int status, const String& body) {
 }
 
 void WebInterface::sendState() {
-  String json = "{\"simulated\":true,\"sampleIntervalMs\":2000,\"sample\":";
+  String json = "{\"simulated\":true,\"sampleIntervalMs\":2000,\"wifiConnected\":";
+  json += WiFi.status() == WL_CONNECTED ? "true" : "false";
+  json += ",\"sample\":";
   appendSample(json, purifier_.latest());
 
   const FanSettings settings = purifier_.settings();

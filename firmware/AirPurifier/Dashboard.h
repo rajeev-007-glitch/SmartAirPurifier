@@ -16,6 +16,8 @@ main{max-width:1100px;margin:auto;padding:clamp(1rem,4vw,3.5rem)}
 header,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 header{margin-bottom:1.5rem}h1,h2,p,figure{margin:0}h1{font-size:clamp(1.8rem,4vw,3rem);letter-spacing:-.045em}h2{font-size:1.08rem}
 .sub,.label,small,legend,.meta{color:var(--muted)}
+.connection-dot{display:inline-block;width:.55rem;height:.55rem;margin-right:.4rem;border-radius:50%;background:var(--amber)}
+.connection-dot[data-online="true"]{background:var(--mint)}
 .badge{border:1px solid #716044;color:var(--amber);border-radius:2rem;padding:.3rem .75rem;font-size:.85rem;font-weight:650}
 .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:1rem;margin-bottom:1rem}
 .card{border:1px solid var(--line);background:var(--panel);border-radius:1rem;padding:1.25rem;min-width:0}
@@ -39,7 +41,7 @@ input{accent-color:var(--mint)}input[type=range]{width:100%;margin:.75rem 0}
 <body>
 <main>
 <header>
-  <div><h1>Smart Air Purifier</h1><p class="sub" id="connection" role="status">Connecting to purifier…</p></div>
+  <div><h1>Smart Air Purifier</h1><p class="sub"><span class="connection-dot" id="connectionDot" aria-hidden="true"></span><span id="connection" role="status">Checking purifier Wi-Fi…</span></p></div>
   <span class="badge">Simulation mode</span>
 </header>
 <div class="grid">
@@ -112,6 +114,12 @@ function renderControls() {
     mode.value === 'auto' ? 'Automatic speed follows simulated PM2.5.' : 'Adjust the simulated fan duty cycle.';
 }
 
+function showConnection(message, connected) {
+  const status = el('connection');
+  if (status.textContent !== message) status.textContent = message;
+  el('connectionDot').dataset.online = connected;
+}
+
 function render(state) {
   latestState = state;
   const {sample, fan} = state;
@@ -182,13 +190,18 @@ async function refresh() {
   try {
     const state = await api('/api/state');
     if (revision !== controlRevision) return;
-    online = true;
-    el('connection').textContent = 'Live on local Wi-Fi · refreshes every 2 seconds';
+    online = state.wifiConnected;
+    showConnection(online ? 'Purifier Wi-Fi connected · updates every 2 seconds' :
+      'Purifier Wi-Fi disconnected', online);
     render(state);
     const last = history.at(-1)?.tick, tick = state.sample.tick;
     if (last === undefined || tick < last || tick > last + 1) {
-      const data = await api('/api/history');
-      history = data.samples;
+      try {
+        const data = await api('/api/history');
+        history = data.samples;
+      } catch {
+        // Keep the last chart and retry history on the next poll.
+      }
     } else if (tick !== last) {
       history.push(state.sample);
       history = history.filter(sample => tick - sample.tick < 150).slice(-150);
@@ -197,7 +210,7 @@ async function refresh() {
   } catch {
     online = false;
     editingSpeed = false;
-    el('connection').textContent = 'Update unavailable · reconnecting';
+    showConnection('Purifier unreachable · retrying', false);
     renderControls();
   } finally {
     polling = false;

@@ -53,14 +53,14 @@ User approval is required before uploading to the physical ESP32. Once approved,
   --port /dev/cu.usbserial-0001 --input-dir build firmware/AirPurifier
 ```
 
-Open [the dashboard](http://airpurifier.local/) from the same local network. The serial log prints the IP address for networks where mDNS discovery is unavailable. Check that readings change every two seconds, history grows, the mode and slider update duty and RPM, and switching power off sets duty to zero while simulated RPM decays. Interrupt and restore the Wi-Fi connection to check dashboard recovery and mDNS discovery. Keep the sensor and fan disconnected for these checks.
+Open [the dashboard](http://airpurifier.local/) from any phone, tablet, or computer that can reach the ESP32 on the local network. Guest Wi-Fi, client isolation, or separate VLANs can block access. If mDNS discovery is unavailable, use the IP address printed in the serial log. The dashboard displays the reported Wi-Fi status while it can reach the ESP32 and shows a retry status when contact is lost. Check that readings change every two seconds, history grows, the mode and slider update duty and RPM, and switching power off sets duty to zero while simulated RPM decays. Interrupt and restore the Wi-Fi connection to check dashboard recovery and mDNS discovery. Keep the sensor and fan disconnected for these checks.
 
 ## Dashboard and REST API
 
 | Method and route | Response or input |
 | --- | --- |
 | `GET /` | Self-contained dashboard served from flash. |
-| `GET /api/state` | Simulation flag, sample interval, current particle and climate sample, and fan power, mode, manual setpoint, duty and RPM. |
+| `GET /api/state` | Simulation flag, sample interval, ESP32 Wi-Fi status, current particle and climate sample, and fan power, mode, manual setpoint, duty and RPM. |
 | `GET /api/history` | Up to 150 simulated samples, oldest first. Each tick represents a two-second interval since boot. |
 | `PUT /api/fan` | Form-encoded `power=on\|off`, `mode=auto\|manual` and integer `manualPercent=0..100`. Returns updated state. Invalid settings return HTTP 400. |
 
