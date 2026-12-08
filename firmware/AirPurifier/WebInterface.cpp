@@ -42,19 +42,29 @@ void WebInterface::sendJson(int status, const String& body) {
 }
 
 void WebInterface::sendState() {
-  String json = "{\"simulated\":true,\"sampleIntervalMs\":2000,\"wifiConnected\":";
+  String json = "{\"simulated\":";
+  json += Purifier::Simulated ? "true" : "false";
+  json += ",\"sampleIntervalMs\":2000,\"wifiConnected\":";
   json += WiFi.status() == WL_CONNECTED ? "true" : "false";
   json += ",\"sample\":";
-  appendSample(json, purifier_.latest());
+  if (purifier_.sensorAvailable() && purifier_.historySize()) {
+    appendSample(json, purifier_.latest());
+  } else {
+    json += "null";
+  }
 
   const FanSettings settings = purifier_.settings();
-  char fan[128];
+  char fan[144];
   snprintf(fan, sizeof(fan),
            ",\"fan\":{\"power\":%s,\"mode\":\"%s\",\"manualPercent\":%u,"
-           "\"duty\":%u,\"rpm\":%u}}", settings.power ? "true" : "false",
+           "\"duty\":%u,\"available\":%s,\"rpm\":", settings.power ? "true" : "false",
            settings.automatic ? "auto" : "manual",
-           static_cast<unsigned>(settings.manualPercent), purifier_.duty(), purifier_.rpm());
+           static_cast<unsigned>(settings.manualPercent), purifier_.duty(),
+           purifier_.fanAvailable() ? "true" : "false");
   json += fan;
+  if (purifier_.rpmAvailable()) json += purifier_.rpm();
+  else json += "null";
+  json += "}}";
   sendJson(200, json);
 }
 
@@ -64,7 +74,9 @@ void WebInterface::sendHistory() {
     sendJson(503, "{\"error\":\"History temporarily unavailable\"}");
     return;
   }
-  json = "{\"simulated\":true,\"samples\":[";
+  json = "{\"simulated\":";
+  json += Purifier::Simulated ? "true" : "false";
+  json += ",\"samples\":[";
   for (size_t i = 0; i < purifier_.historySize(); ++i) {
     if (i) json += ',';
     appendSample(json, purifier_.historyAt(i));
@@ -86,6 +98,9 @@ void WebInterface::updateFan() {
 
   settings.power = power == "on";
   settings.automatic = mode == "auto";
-  purifier_.setSettings(settings);
+  if (!purifier_.setSettings(settings)) {
+    sendJson(503, "{\"error\":\"Fan PWM unavailable\"}");
+    return;
+  }
   sendState();
 }
